@@ -108,7 +108,18 @@ class NslThemeStore implements NslThemeStorage {
   /// เก็บค่าตั้ง โดย **คงคีย์ที่รุ่นนี้ไม่รู้จักไว้** (เช่น คีย์ใหม่ของ core รุ่นหลัง/แอปอื่น) — ไม่เขียนทับทั้งไฟล์
   /// ไฟล์เดิมเสีย/ใหญ่เกิน 4 KB = เขียนเฉพาะคีย์ที่รู้จัก (ไม่ให้ไฟล์โตเกินที่ [NslUiSettings.parse] ยอมรับ)
   @override
-  Future<void> saveSettings(NslUiSettings s) async {
+  Future<void> saveSettings(NslUiSettings s) => _serial(() => _writeSettings(s));
+
+  Future<void> _writes = Future<void>.value();
+
+  /// เขียนทีละงานตามลำดับที่เรียก (เช่นตอนลากเลือกสีที่บันทึกถี่ ๆ) — ค่าล่าสุดชนะเสมอ ; งานที่ล้มไม่ขวางงานถัดไป
+  Future<void> _serial(Future<void> Function() job) {
+    final run = _writes.then((_) => job());
+    _writes = run.catchError((_) {});
+    return run;
+  }
+
+  Future<void> _writeSettings(NslUiSettings s) async {
     final known = jsonDecode(s.toJson()) as Map<String, Object?>;
     final out = <String, Object?>{...known};
     try {
@@ -136,7 +147,7 @@ class NslThemeStore implements NslThemeStorage {
     if (!isValidThemeId(spec.id) || isReservedThemeId(spec.id)) {
       throw ArgumentError.value(spec.id, 'spec.id', 'invalid or reserved theme id');
     }
-    await _atomicWrite(_fileFor(spec.id), serializeNslt(spec));
+    await _serial(() => _atomicWrite(_fileFor(spec.id), serializeNslt(spec)));
   }
 
   @override
@@ -148,9 +159,22 @@ class NslThemeStore implements NslThemeStorage {
 
   Future<void> _atomicWrite(File target, String content) async {
     await target.parent.create(recursive: true);
-    final tmp = File('${target.path}.tmp');
+    // ชื่อไฟล์ชั่วคราวแยกตามโปรเซส: หลายแอปใช้ที่เก็บเดียวกัน
+    final tmp = File('${target.path}.$pid.tmp');
     await tmp.writeAsString(content, flush: true);
-    await tmp.rename(target.path);
+    // Windows ปฏิเสธการ rename ชั่วขณะถ้ามีตัวอื่นเปิดไฟล์ปลายทางอยู่ (แอปอื่น, antivirus) — ลองใหม่ก่อนยอมแพ้
+    for (var attempt = 1;; attempt++) {
+      try {
+        await tmp.rename(target.path);
+        return;
+      } on FileSystemException {
+        if (attempt >= 5) {
+          if (await tmp.exists()) await tmp.delete();
+          rethrow;
+        }
+        await Future<void>.delayed(Duration(milliseconds: 20 * attempt));
+      }
+    }
   }
 
   /// เหตุการณ์เปลี่ยนแปลงในที่เก็บ (รวมหลายเหตุการณ์ติดกันเป็นหนึ่งภายใน [debounce])

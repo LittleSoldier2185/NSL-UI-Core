@@ -64,7 +64,8 @@ class NslThemeController extends ChangeNotifier {
     _active = null;
     final id = _settings.activeThemeId;
     if (_settings.safeMode || id == null) return;
-    final spec = _snap.themes[id];
+    // ธีมผู้ใช้มาก่อน ; ไม่เจอจึงลองธีมในตัว (เลือก nsl.default ฯลฯ ได้โดยไม่ต้องมีไฟล์)
+    final spec = _snap.themes[id] ?? builtinThemeById(id);
     if (spec == null) {
       _problems.add('active theme "$id" not found');
       return;

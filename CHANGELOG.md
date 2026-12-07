@@ -3,6 +3,10 @@
 กติกาเวอร์ชัน: `schema` ของไฟล์ `.nslt` เป็นจำนวนเต็ม เปลี่ยนเฉพาะเมื่อโครงสร้างแตกหัก ; เวอร์ชัน core (`major.minor`) เพิ่มได้เฉพาะ token ใหม่
 **ห้ามลบหรือเปลี่ยนความหมายของคีย์เดิม** (แอป/editor รุ่นเก่าต้องอ่านไฟล์จากรุ่นใหม่ได้ โดยข้ามคีย์ที่ไม่รู้จักและเก็บกลับตอนบันทึก)
 
+## Fixed — 2026-12-08
+
+- `NslThemeStore`: การบันทึกที่เรียกซ้อนกัน (เช่นลากเลือกสี) แย่งไฟล์ `.tmp` เดียวกันจนเกิด `PathAccessException` → เขียนทีละงานตามลำดับ, ชื่อ `.tmp` แยกตามโปรเซส, ลอง rename ใหม่สูงสุด 5 ครั้ง ; เทสต์ `theme_store_concurrent_test.dart`
+
 ## Unreleased — 2026-11-17 (ยังพัฒนา ยังไม่กำหนดเลขเวอร์ชัน)
 
 > **อัปเดต 2026-11-18:** ชุดนี้มี token ใหม่ใน `nebular` ด้วย (ด้านล่าง) จึง **ต้องกำหนดเป็น core 1.2 ตอนปล่อย** (ยังไม่ขยับ `kNslCoreVersion`) — ประโยคถัดไปที่บอกว่า "ไม่แตะ token/schema" ใช้กับรายการเดิมเท่านั้น
@@ -11,6 +15,7 @@
 
 เพิ่มอย่างเดียว — **ชุด component กลาง** (Dart เท่านั้น) ; **ไม่แตะ token / schema / รูปแบบไฟล์ `.nslt`** จึง **`kNslCoreVersion` ยังเป็น `1.1`** และ `pubspec.yaml` ยังเป็น 1.1.0 (เว็บ NSL Palette, fixture, ตราในไฟล์ธีม และแอปที่ใช้ core 1.1 ไม่ต้องเปลี่ยนอะไร) — จะกำหนดเลขตอนปล่อย
 
+- **`NslThemeController.select(id)` เลือกธีมในตัวได้** (เช่น `nsl.default`) — เดิมรับเฉพาะธีมที่เป็นไฟล์ของผู้ใช้ ; ธีมผู้ใช้ id เดียวกันยังชนะ (id `nsl.` สงวนอยู่แล้ว) ; เพิ่มอย่างเดียว
 - **`buildNslThemeData(tokens, {platform})`** : สร้าง `ThemeData` ของ Material จาก token ทั้งชุด (ColorScheme ครบ + component themes ของปุ่ม/ช่องกรอก/dialog/เมนู/snackbar/tooltip/switch/checkbox/radio/chip/segmented/slider/listTile/tab/navigationBar ฯลฯ) พร้อมแนบ `NslTheme` — ตัวควบคุมของ Material ตรงกับ component ของ nsl_ui ; เพิ่มอย่างเดียว แอปที่มี `buildTheme` เองใช้ต่อได้
 - การเข้าถึง token : `NslTheme` (ThemeExtension), `NslThemeScope`, `context.nsl` (ไม่มี extension = ใช้ `nsl.default` ตามโหมดของ Theme), `context.nslTouch`
 - **คีย์ระดับบน `apps` ของไฟล์ `.nslt`** (ไม่บังคับ, เพิ่มอย่างเดียว — schema ยังเป็น 1) : รายชื่อ id แอปที่ธีมออกแบบมาให้ ใช้จัดหมวด/กรองรายการ ไม่จำกัดการใช้งาน ; ธีมในตัวระบุแอปของตัวเอง (`nsl.default` ว่าง) ; Dart: `NslThemeSpec.apps`, `targets(appId)` ; เว็บ NSL Palette นำเข้าแล้วเลือกแอปให้อัตโนมัติ (ไม่ระบุ = เดาจากส่วนขยาย) และส่งออกเขียน `apps` ตามแอปที่เลือก (เลือกครบทุกแอป/เดา = ไม่เขียน)
